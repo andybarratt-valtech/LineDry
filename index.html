@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Line Dry</title>
+<meta name="theme-color" content="#ebeef0" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/favicon-32.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Line Dry" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div id="pull-indicator" class="pull-indicator" hidden>Refreshing…</div>
+
+<header class="app-header">
+  <h1>Line Dry</h1>
+  <p class="last-updated" id="last-updated">Last updated: —</p>
+</header>
+
+<main>
+
+  <section class="install-banner" id="install-banner" hidden>
+    <p id="install-banner-text"></p>
+    <div class="install-banner-actions">
+      <button type="button" id="install-action-btn" hidden>Install</button>
+      <button type="button" id="install-dismiss-btn">Dismiss</button>
+    </div>
+  </section>
+
+  <section class="location-control" id="location-control">
+    <p class="location-label" id="location-label">Locating…</p>
+    <button type="button" id="change-location-btn">Change location</button>
+    <div class="location-search" id="location-search" hidden>
+      <label for="location-search-input">Search for a city</label>
+      <input type="text" id="location-search-input" placeholder="Enter a city name" autocomplete="off" />
+      <ul class="location-results" id="location-results"></ul>
+      <p class="location-search-status" id="location-search-status"></p>
+      <button type="button" id="location-search-cancel-btn">Cancel</button>
+    </div>
+    <div class="location-error" id="location-error" hidden>
+      <p id="location-error-text"></p>
+    </div>
+  </section>
+
+  <section class="verdict-section" id="verdict-section" aria-live="polite">
+    <div class="loading-indicator" id="loading-indicator" hidden>
+      <p>Loading weather…</p>
+    </div>
+    <div class="fetch-error" id="fetch-error" hidden>
+      <p id="fetch-error-text">Could not load weather data.</p>
+      <button type="button" id="retry-btn">Retry</button>
+    </div>
+    <div class="verdict-card" id="verdict-card" hidden>
+      <p class="verdict-label" id="verdict-label">—</p>
+      <p class="verdict-detail" id="verdict-detail"></p>
+      <p class="verdict-window" id="verdict-window"></p>
+    </div>
+  </section>
+
+  <section class="current-conditions" id="current-conditions" hidden>
+    <h2>Current conditions</h2>
+    <dl class="conditions-list" id="conditions-list"></dl>
+  </section>
+
+  <section class="hourly-timeline" id="hourly-timeline" hidden>
+    <h2>Next 12 hours</h2>
+    <ol class="hourly-list" id="hourly-list"></ol>
+  </section>
+
+  <section class="disclaimer">
+    <p>
+      Estimates only, based on a simplified evaporation model. Actual drying
+      time depends on fabric type, load size, sun exposure, and local
+      microclimate. Forecast data from Open-Meteo.
+    </p>
+  </section>
+
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
