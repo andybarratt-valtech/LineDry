@@ -1,10 +1,9 @@
 // app.js — rendering and orchestration only. All fetching/calculation logic
 // lives in weather.js.
 
-import { fetchDryingForecast, searchLocations, reverseGeocode } from "./weather.js";
+import { fetchDryingForecast, reverseGeocode } from "./weather.js";
 
 const STORAGE_KEY_LOCATION = "linedry.location";
-const SEARCH_DEBOUNCE_MS = 400;
 
 // --- DOM references -------------------------------------------------------
 
@@ -13,12 +12,7 @@ const el = {
   pullIndicator: document.getElementById("pull-indicator"),
 
   locationLabel: document.getElementById("location-label"),
-  changeLocationBtn: document.getElementById("change-location-btn"),
-  locationSearch: document.getElementById("location-search"),
-  locationSearchInput: document.getElementById("location-search-input"),
-  locationResults: document.getElementById("location-results"),
-  locationSearchStatus: document.getElementById("location-search-status"),
-  locationSearchCancelBtn: document.getElementById("location-search-cancel-btn"),
+  locationActionBtn: document.getElementById("location-action-btn"),
   locationError: document.getElementById("location-error"),
   locationErrorText: document.getElementById("location-error-text"),
 
@@ -86,10 +80,12 @@ function startLiveClock() {
 
 function renderLocation() {
   if (!currentLocation) {
-    el.locationLabel.textContent = "Locating…";
+    el.locationLabel.textContent = "No location set";
+    el.locationActionBtn.textContent = "Set location";
     return;
   }
   el.locationLabel.textContent = currentLocation.label;
+  el.locationActionBtn.textContent = "Change location";
 }
 
 function showLocationError(message) {
@@ -123,7 +119,9 @@ function showFetchError(message) {
 
 function formatHours(hours) {
   if (hours == null) return "";
-  const rounded = Math.round(hours * 10) / 10;
+  // Round to the nearest 0.5 for display; JS drops trailing zeros on its
+  // own (3 prints as "3", 3.5 as "3.5"), so no separate formatting is needed.
+  const rounded = Math.round(hours * 2) / 2;
   return `${rounded} hour${rounded === 1 ? "" : "s"}`;
 }
 
@@ -207,13 +205,13 @@ function setLocation(location) {
 
 // --- Geolocation -----------------------------------------------------
 
-function tryGeolocation() {
+function requestGeolocation() {
   if (!("geolocation" in navigator)) {
-    openLocationSearch();
-    showLocationError("Geolocation is not available on this device. Search for your city instead.");
+    showLocationError("Geolocation is not available on this device.");
     return;
   }
 
+  clearLocationError();
   navigator.geolocation.getCurrentPosition(
     async (position) => {
       const lat = position.coords.latitude;
@@ -228,67 +226,10 @@ function tryGeolocation() {
       setLocation({ lat, lon, label });
     },
     () => {
-      openLocationSearch();
-      showLocationError("Location access denied. Search for your city instead.");
+      showLocationError('Location access denied. Tap "Set location" to try again.');
     },
     { timeout: 10_000 }
   );
-}
-
-// --- Location search UI --------------------------------------------------
-
-let searchDebounceTimer = null;
-
-function openLocationSearch() {
-  el.locationSearch.hidden = false;
-}
-
-function closeLocationSearch() {
-  el.locationSearch.hidden = true;
-  el.locationSearchInput.value = "";
-  el.locationResults.innerHTML = "";
-  el.locationSearchStatus.textContent = "";
-}
-
-function renderSearchResults(results) {
-  el.locationResults.innerHTML = "";
-  if (results.length === 0) {
-    el.locationSearchStatus.textContent = "No matching cities found.";
-    return;
-  }
-  el.locationSearchStatus.textContent = "";
-  for (const result of results) {
-    const li = document.createElement("li");
-    const btn = document.createElement("button");
-    const parts = [result.name, result.admin1, result.country].filter(Boolean);
-    btn.type = "button";
-    btn.textContent = parts.join(", ");
-    btn.addEventListener("click", () => {
-      setLocation({ lat: result.latitude, lon: result.longitude, label: parts.join(", ") });
-      closeLocationSearch();
-    });
-    li.append(btn);
-    el.locationResults.append(li);
-  }
-}
-
-function handleSearchInput() {
-  clearTimeout(searchDebounceTimer);
-  const query = el.locationSearchInput.value;
-  if (!query.trim()) {
-    el.locationResults.innerHTML = "";
-    el.locationSearchStatus.textContent = "";
-    return;
-  }
-  el.locationSearchStatus.textContent = "Searching…";
-  searchDebounceTimer = setTimeout(async () => {
-    try {
-      const results = await searchLocations(query);
-      renderSearchResults(results);
-    } catch {
-      el.locationSearchStatus.textContent = "Search failed. Check your connection and try again.";
-    }
-  }, SEARCH_DEBOUNCE_MS);
 }
 
 // --- Pull-to-refresh --------------------------------------------------
@@ -339,15 +280,7 @@ function initPullToRefresh() {
 
 // --- Event wiring --------------------------------------------------
 
-el.changeLocationBtn.addEventListener("click", () => {
-  if (el.locationSearch.hidden) {
-    openLocationSearch();
-  } else {
-    closeLocationSearch();
-  }
-});
-el.locationSearchCancelBtn.addEventListener("click", closeLocationSearch);
-el.locationSearchInput.addEventListener("input", handleSearchInput);
+el.locationActionBtn.addEventListener("click", requestGeolocation);
 el.retryBtn.addEventListener("click", refreshWeather);
 
 // --- Init --------------------------------------------------
@@ -360,12 +293,9 @@ function init() {
   const stored = loadStoredLocation();
   if (stored) {
     currentLocation = stored;
-    renderLocation();
     refreshWeather();
-  } else {
-    renderLocation();
-    tryGeolocation();
   }
+  renderLocation();
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js").catch(() => {

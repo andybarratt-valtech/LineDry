@@ -32,7 +32,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isWeatherApiRequest(url) {
-  return url.hostname === "api.open-meteo.com" || url.hostname === "geocoding-api.open-meteo.com";
+  return url.hostname === "api.open-meteo.com";
 }
 
 self.addEventListener("fetch", (event) => {

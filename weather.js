@@ -4,7 +4,6 @@
 // when the UI is rebuilt.
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
-const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 // Open-Meteo has no reverse-geocoding endpoint; BigDataCloud's client-side
 // reverse geocode API is free, requires no key, and is CORS-enabled for
 // direct browser use.
@@ -137,37 +136,7 @@ export async function fetchDryingForecast(lat, lon) {
   };
 }
 
-/** Searches the Open-Meteo geocoding API for matching place names. */
-export async function searchLocations(query) {
-  const trimmed = query.trim();
-  if (!trimmed) return [];
-
-  const url = new URL(GEOCODING_URL);
-  url.searchParams.set("name", trimmed);
-  url.searchParams.set("count", "8");
-  url.searchParams.set("language", "en");
-  url.searchParams.set("format", "json");
-
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Location search failed (${response.status})`);
-  }
-  const data = await response.json();
-  if (!Array.isArray(data.results)) return [];
-
-  return data.results.map((r) => ({
-    name: r.name,
-    admin1: r.admin1 || "",
-    country: r.country || "",
-    latitude: r.latitude,
-    longitude: r.longitude,
-  }));
-}
-
-/**
- * Reverse-geocodes coordinates to a place name, in the same shape as
- * searchLocations() results, so callers can render either consistently.
- */
+/** Reverse-geocodes coordinates to a place name (city/town, region, country). */
 export async function reverseGeocode(lat, lon) {
   const url = new URL(REVERSE_GEOCODING_URL);
   url.searchParams.set("latitude", lat);
@@ -188,7 +157,7 @@ export async function reverseGeocode(lat, lon) {
 
   // BigDataCloud's countryName is a formal ISO designation (e.g. "United
   // Kingdom of Great Britain and Northern Ireland (the)"); Intl.DisplayNames
-  // gives the common short form, matching what the search geocoder returns.
+  // gives the common short form instead.
   let country = data.countryName || "";
   if (data.countryCode) {
     try {
