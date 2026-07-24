@@ -5,6 +5,10 @@
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
+// Open-Meteo has no reverse-geocoding endpoint; BigDataCloud's client-side
+// reverse geocode API is free, requires no key, and is CORS-enabled for
+// direct browser use.
+const REVERSE_GEOCODING_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client";
 
 const HOURLY_PARAMS = [
   "temperature_2m",
@@ -167,4 +171,47 @@ export async function searchLocations(query) {
     latitude: r.latitude,
     longitude: r.longitude,
   }));
+}
+
+/**
+ * Reverse-geocodes coordinates to a place name, in the same shape as
+ * searchLocations() results, so callers can render either consistently.
+ */
+export async function reverseGeocode(lat, lon) {
+  const url = new URL(REVERSE_GEOCODING_URL);
+  url.searchParams.set("latitude", lat);
+  url.searchParams.set("longitude", lon);
+  url.searchParams.set("localityLanguage", "en");
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Reverse geocoding failed (${response.status})`);
+  }
+  const data = await response.json();
+
+  const name = data.city || data.locality || data.principalSubdivision || "";
+  if (!name) {
+    throw new Error("No place name found for this location");
+  }
+  const admin1 = data.principalSubdivision && data.principalSubdivision !== name ? data.principalSubdivision : "";
+
+  // BigDataCloud's countryName is a formal ISO designation (e.g. "United
+  // Kingdom of Great Britain and Northern Ireland (the)"); Intl.DisplayNames
+  // gives the common short form, matching what the search geocoder returns.
+  let country = data.countryName || "";
+  if (data.countryCode) {
+    try {
+      country = new Intl.DisplayNames(["en"], { type: "region" }).of(data.countryCode);
+    } catch {
+      // Fall back to the raw country name if Intl.DisplayNames is unavailable.
+    }
+  }
+
+  return {
+    name,
+    admin1,
+    country,
+    latitude: lat,
+    longitude: lon,
+  };
 }

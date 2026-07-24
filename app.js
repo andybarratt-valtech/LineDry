@@ -1,10 +1,9 @@
 // app.js — rendering and orchestration only. All fetching/calculation logic
 // lives in weather.js.
 
-import { fetchDryingForecast, searchLocations } from "./weather.js";
+import { fetchDryingForecast, searchLocations, reverseGeocode } from "./weather.js";
 
 const STORAGE_KEY_LOCATION = "linedry.location";
-const STORAGE_KEY_INSTALL_DISMISSED = "linedry.installDismissed";
 const SEARCH_DEBOUNCE_MS = 400;
 
 // --- DOM references -------------------------------------------------------
@@ -12,11 +11,6 @@ const SEARCH_DEBOUNCE_MS = 400;
 const el = {
   lastUpdated: document.getElementById("last-updated"),
   pullIndicator: document.getElementById("pull-indicator"),
-
-  installBanner: document.getElementById("install-banner"),
-  installBannerText: document.getElementById("install-banner-text"),
-  installActionBtn: document.getElementById("install-action-btn"),
-  installDismissBtn: document.getElementById("install-dismiss-btn"),
 
   locationLabel: document.getElementById("location-label"),
   changeLocationBtn: document.getElementById("change-location-btn"),
@@ -241,12 +235,17 @@ function tryGeolocation() {
   }
 
   navigator.geolocation.getCurrentPosition(
-    (position) => {
-      setLocation({
-        lat: position.coords.latitude,
-        lon: position.coords.longitude,
-        label: "Current location",
-      });
+    async (position) => {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      let label = "Current location";
+      try {
+        const place = await reverseGeocode(lat, lon);
+        label = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
+      } catch {
+        // Reverse geocoding is a display nicety; fall back to a generic label.
+      }
+      setLocation({ lat, lon, label });
     },
     () => {
       openLocationSearch();
@@ -310,64 +309,6 @@ function handleSearchInput() {
       el.locationSearchStatus.textContent = "Search failed. Check your connection and try again.";
     }
   }, SEARCH_DEBOUNCE_MS);
-}
-
-// --- Install banner --------------------------------------------------
-
-let deferredInstallPrompt = null;
-
-function isStandalone() {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true
-  );
-}
-
-function isIosSafari() {
-  const ua = window.navigator.userAgent;
-  const isIos = /iphone|ipad|ipod/i.test(ua);
-  const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opios/i.test(ua);
-  return isIos && isSafari;
-}
-
-function installDismissed() {
-  return localStorage.getItem(STORAGE_KEY_INSTALL_DISMISSED) === "1";
-}
-
-function dismissInstallBanner() {
-  localStorage.setItem(STORAGE_KEY_INSTALL_DISMISSED, "1");
-  el.installBanner.hidden = true;
-}
-
-function showInstallBanner(text, { withAction } = {}) {
-  if (isStandalone() || installDismissed()) return;
-  el.installBannerText.textContent = text;
-  el.installActionBtn.hidden = !withAction;
-  el.installBanner.hidden = false;
-}
-
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  showInstallBanner("Install this app for quicker access", { withAction: true });
-});
-
-el.installActionBtn.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-  el.installBanner.hidden = true;
-});
-
-el.installDismissBtn.addEventListener("click", dismissInstallBanner);
-
-function initInstallBanner() {
-  if (isStandalone() || installDismissed()) return;
-  if (isIosSafari()) {
-    showInstallBanner('Add to your home screen: tap the share icon, then "Add to Home Screen".');
-  }
-  // Android/Chrome case is handled by the beforeinstallprompt listener above.
 }
 
 // --- Pull-to-refresh --------------------------------------------------
@@ -434,7 +375,6 @@ el.retryBtn.addEventListener("click", refreshWeather);
 function init() {
   renderLastUpdated();
   startLiveClock();
-  initInstallBanner();
   initPullToRefresh();
 
   const stored = loadStoredLocation();

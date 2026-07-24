@@ -44,18 +44,6 @@ section {
   padding: 0.5rem;
 }
 
-/* Install banner */
-.install-banner {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.install-banner-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
 /* Location control */
 .location-control {
   display: flex;
