@@ -158,8 +158,7 @@ section {
 }
 
 .hourly-time,
-.hourly-verdict,
-.hourly-detail {
+.hourly-value {
   display: block;
 }
 

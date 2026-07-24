@@ -121,21 +121,6 @@ function showFetchError(message) {
   el.hourlyTimeline.hidden = true;
 }
 
-function describeVerdict(result) {
-  switch (result.verdict) {
-    case "RAIN":
-      return "Not recommended, rain expected";
-    case "GOOD":
-      return "Good drying conditions";
-    case "MARGINAL":
-      return "Marginal drying conditions";
-    case "BAD":
-      return "Poor drying conditions";
-    default:
-      return "";
-  }
-}
-
 function formatHours(hours) {
   if (hours == null) return "";
   const rounded = Math.round(hours * 10) / 10;
@@ -150,15 +135,13 @@ function renderForecast(forecast) {
 
   // Verdict card
   el.verdictCard.hidden = false;
-  el.verdictLabel.textContent = current.result.verdict === "RAIN" ? "NOT RECOMMENDED" : current.result.verdict;
-  el.verdictDetail.textContent =
-    current.result.verdict === "RAIN"
-      ? describeVerdict(current.result)
-      : `${describeVerdict(current.result)} — estimated drying time ${formatHours(current.result.dryingHours)}`;
+  const isRain = current.result.verdict === "RAIN";
+  el.verdictLabel.textContent = isRain ? "NOT RECOMMENDED" : `approx. ${formatHours(current.result.verdict)}`;
+  el.verdictDetail.textContent = isRain ? "Not recommended, rain expected" : "";
 
   if (best && !best.result.rainExpected && best.time !== current.time) {
     const bestDate = new Date(best.time);
-    el.verdictWindow.textContent = `Best window today: around ${formatTime(bestDate)} (${formatHours(best.result.dryingHours)})`;
+    el.verdictWindow.textContent = `Best window today: around ${formatTime(bestDate)} (approx. ${formatHours(best.result.verdict)})`;
     el.verdictWindow.hidden = false;
   } else {
     el.verdictWindow.textContent = "";
@@ -191,13 +174,10 @@ function renderForecast(forecast) {
     const time = document.createElement("span");
     time.className = "hourly-time";
     time.textContent = formatTime(new Date(hour.time));
-    const verdict = document.createElement("span");
-    verdict.className = "hourly-verdict";
-    verdict.textContent = hour.result.verdict === "RAIN" ? "RAIN" : hour.result.verdict;
-    const detail = document.createElement("span");
-    detail.className = "hourly-detail";
-    detail.textContent = hour.result.rainExpected ? "" : formatHours(hour.result.dryingHours);
-    li.append(time, verdict, detail);
+    const value = document.createElement("span");
+    value.className = "hourly-value";
+    value.textContent = hour.result.rainExpected ? "RAIN" : `approx. ${formatHours(hour.result.verdict)}`;
+    li.append(time, value);
     el.hourlyList.append(li);
   }
 }

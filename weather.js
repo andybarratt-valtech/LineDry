@@ -50,30 +50,21 @@ function evaporativePotential({ airTemp, dewPoint, windSpeed, cloudCover }) {
 const EP_REF = evaporativePotential(REFERENCE_CONDITIONS);
 
 /**
- * Verdict thresholds, expressed in resulting drying hours.
- * GOOD <= 3h, MARGINAL <= 6h, BAD otherwise. Rain overrides all of these.
- */
-function verdictFromHours(hours) {
-  if (hours <= 3) return "GOOD";
-  if (hours <= 6) return "MARGINAL";
-  return "BAD";
-}
-
-/**
  * Core calculation. Input: one hour of conditions.
- * Output: { verdict, dryingHours, rainExpected }
- * dryingHours is null when rainExpected is true.
+ * Output: { verdict, rainExpected }
+ * verdict is the estimated drying time in hours (rounded to 1 decimal
+ * place), or the string "RAIN" when rainExpected is true.
  */
 export function calculateDrying({ airTemp, dewPoint, windSpeed, cloudCover, precipitationProbability }) {
   if (precipitationProbability > RAIN_PROBABILITY_THRESHOLD) {
-    return { verdict: "RAIN", dryingHours: null, rainExpected: true };
+    return { verdict: "RAIN", rainExpected: true };
   }
 
   const ep = evaporativePotential({ airTemp, dewPoint, windSpeed, cloudCover });
   const rawHours = 1.5 * (EP_REF / ep);
   const dryingHours = clamp(rawHours, DRYING_HOURS_MIN, DRYING_HOURS_MAX);
 
-  return { verdict: verdictFromHours(dryingHours), dryingHours, rainExpected: false };
+  return { verdict: Math.round(dryingHours * 10) / 10, rainExpected: false };
 }
 
 /**
@@ -134,7 +125,7 @@ export async function fetchDryingForecast(lat, lon) {
     if (hour.result.rainExpected) return acc;
     if (!acc) return hour;
     if (acc.result.rainExpected) return hour;
-    return hour.result.dryingHours < acc.result.dryingHours ? hour : acc;
+    return hour.result.verdict < acc.result.verdict ? hour : acc;
   }, null);
 
   return {
